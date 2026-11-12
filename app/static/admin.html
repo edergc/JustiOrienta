@@ -105,6 +105,7 @@
         <button type="button" class="tab-btn" data-tab="tab-dependencias" aria-pressed="false"><span class="ico" aria-hidden="true">🗂</span>Dependencias</button>
         <button type="button" class="tab-btn" data-tab="tab-sedes" aria-pressed="false"><span class="ico" aria-hidden="true">🏛</span>Sedes</button>
         <button type="button" class="tab-btn" data-tab="tab-mapa" aria-pressed="false"><span class="ico" aria-hidden="true">🧭</span>Mapa interno</button>
+        <button type="button" class="tab-btn" data-tab="tab-lsp" aria-pressed="false"><span class="ico" aria-hidden="true">🤟</span>Lengua de señas</button>
 
         <p class="admin-nav-grupo">Control</p>
         <button type="button" class="tab-btn" data-tab="tab-usuarios" aria-pressed="false"><span class="ico" aria-hidden="true">👥</span>Usuarios</button>
@@ -673,6 +674,68 @@
                 <div style="display:flex; gap:0.6rem; margin-top:0.9rem;">
                   <button class="btn" type="submit">Guardar</button>
                   <button class="btn secondary" type="button" id="btn-conexion-cancelar">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <section id="tab-lsp" class="tab-panel" style="display:none;">
+          <div class="panel">
+            <div class="panel-cabecera">
+              <h3>Lengua de señas (intérprete virtual)</h3>
+              <div class="panel-cabecera-acciones">
+                <button class="btn" id="btn-nueva-sena" type="button">+ Nueva seña</button>
+              </div>
+            </div>
+            <p class="hint" style="margin:0 0 0.8rem;">
+              El sitio arma cada respuesta en lengua de señas encadenando estas señas. Cada una es un video
+              corto grabado por una persona que sabe Lengua de Señas Peruana. Una seña solo se usa en el sitio
+              cuando tiene video y está aprobada. Si a una respuesta le falta una seña, el sitio no la muestra en
+              señas: muestra el texto y ofrece un intérprete humano.
+            </p>
+            <div id="lsp-cobertura" class="card" style="margin-bottom:1rem;"></div>
+            <div class="panel-filtros">
+              <div class="field" style="min-width:14rem;"><label for="lsp-filtro">Buscar</label><input id="lsp-filtro" placeholder="Glosa o palabra" /></div>
+              <div class="field" style="min-width:12rem;">
+                <label for="lsp-filtro-estado">Mostrar</label>
+                <select id="lsp-filtro-estado">
+                  <option value="">Todas</option>
+                  <option value="por-grabar">Por grabar (sin video)</option>
+                  <option value="revision">En revisión</option>
+                  <option value="activo">Activas</option>
+                  <option value="inactivo">Inactivas</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="admin" id="tabla-senas">
+                <thead><tr><th>Glosa</th><th>Palabras que representa</th><th>Video</th><th>Estado</th><th>Acciones</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="modal-sena" class="modal-backdrop" style="display:none;">
+            <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sena-titulo">
+              <h3 id="sena-titulo">Nueva seña</h3>
+              <form id="form-sena">
+                <input type="hidden" id="s-id" />
+                <div class="field"><label for="s-glosa">Glosa *</label><input id="s-glosa" required placeholder="Ej: MESA-DE-PARTES" /></div>
+                <div class="field"><label for="s-significado">Significado (se muestra debajo del video)</label><input id="s-significado" placeholder="Ej: mesa de partes" /></div>
+                <div class="field"><label for="s-palabras">Palabras o frases que representa, separadas por coma</label><textarea id="s-palabras" placeholder="Ej: mesa de partes, mesa de partes unica"></textarea></div>
+                <div class="field"><label for="s-fuente">Quién la grabó / fuente</label><input id="s-fuente" placeholder="Ej: Intérprete certificado(a) — nombre, fecha" /></div>
+                <div class="field"><label><input type="checkbox" id="s-demo" /> Es de demostración (no es una grabación real)</label></div>
+                <div class="field">
+                  <label for="s-video">Video (MP4 o WebM, hasta 5 MB)</label>
+                  <input id="s-video" type="file" accept="video/mp4,video/webm" />
+                </div>
+                <p class="hint" style="margin-top:-0.4rem;">Subir un video nuevo deja la seña "en revisión": hay que verla y aprobarla otra vez.</p>
+                <div id="sena-preview"></div>
+                <div id="sena-error"></div>
+                <div style="display:flex; gap:0.6rem; margin-top:0.9rem;">
+                  <button class="btn" type="submit">Guardar</button>
+                  <button class="btn secondary" type="button" id="btn-sena-cancelar">Cancelar</button>
                 </div>
               </form>
             </div>

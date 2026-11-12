@@ -15,6 +15,9 @@ from app.schemas.cobertura import SolicitudCoberturaCreate, SolicitudCoberturaUp
 from app.schemas.solicitud_atencion import (
     SolicitudAtencionCreate, SolicitudAtencionUpdate, SolicitudAtencionOut, SolicitudAtencionPublicaOut,
 )
+from app.schemas.lsp import (
+    SenaLSPCreate, SenaLSPUpdate, SenaLSPOut, SenaPublicaOut, InterpretacionLSPOut, CoberturaLSPOut,
+)
 from app.schemas.mapa import (
     NodoCreate, NodoUpdate, NodoOut, ConexionCreate, ConexionUpdate, ConexionOut, RutaOut, PasoRuta,
 )
@@ -33,4 +36,5 @@ __all__ = [
     "SolicitudAtencionCreate", "SolicitudAtencionUpdate", "SolicitudAtencionOut", "SolicitudAtencionPublicaOut",
     "NodoCreate", "NodoUpdate", "NodoOut", "ConexionCreate", "ConexionUpdate", "ConexionOut",
     "RutaOut", "PasoRuta",
+    "SenaLSPCreate", "SenaLSPUpdate", "SenaLSPOut", "SenaPublicaOut", "InterpretacionLSPOut", "CoberturaLSPOut",
 ]

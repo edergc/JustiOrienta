@@ -43,5 +43,12 @@ class Settings(BaseSettings):
     # debe ser la URL pública real del sitio.
     url_publica: str = "http://localhost:8743"
 
+    # Intérprete virtual de lengua de señas (app/lsp.py): con True, las señas
+    # marcadas como "demostración" (sin video de un intérprete real, o con
+    # un video de prueba) también se usan en el sitio público -- sirve para
+    # ver el flujo completo antes de grabar. En producción debe quedar en
+    # False: al público solo le llegan señas grabadas y aprobadas.
+    lsp_modo_demo: bool = False
+
 
 settings = Settings()

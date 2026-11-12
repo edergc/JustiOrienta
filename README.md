@@ -56,7 +56,7 @@ python run.py
 - http://127.0.0.1:8743/api/docs → documentación de la API
 
 ```bash
-python -m pytest    # 158 pruebas automatizadas -- deben pasar todas
+python -m pytest    # 175 pruebas automatizadas -- deben pasar todas
 ```
 
 Si los tres enlaces abren, el buscador devuelve resultados y `pytest` pasa en verde: el despliegue
@@ -113,9 +113,9 @@ convertirlo en servicio, por ejemplo con **NSSM**:
 
 | Parámetro | Valor |
 |---|---|
-| Programa | `C:\JusticiaOrienta\.venv\Scripts\python.exe` |
+| Programa | `C:\JustiOrienta\.venv\Scripts\python.exe` |
 | Argumentos | `-m uvicorn app.main:app --host 0.0.0.0 --port 8743` |
-| Directorio | `C:\JusticiaOrienta` |
+| Directorio | `C:\JustiOrienta` |
 | Variables de entorno | Las mismas de `.env` (`DATABASE_URL`, `ENTORNO=produccion`, `JUSTICIA_ORIENTA_SECRET`) |
 
 ### Roles (para probar el flujo editorial completo, no solo que la app prenda)
@@ -144,6 +144,25 @@ El repositorio también incluye `DirectorioCSJLI.xlsx` y `ConformacionCSJLima.xl
 usan `app/cargar_directorio_excel.py` y `app/cargar_titulares.py` respectivamente -- son los que corre
 `render.yaml` en cada despliegue (ver "Despliegue alternativo: Render" abajo). No son duplicados del PDF
 de `fuentes/`: alimentan un flujo de carga distinto, no los borres ni los muevas del repositorio.
+
+### Intérprete virtual de lengua de señas (LSP)
+
+Cada resultado tiene el botón "🤟 Ver en lengua de señas". El sistema arma la respuesta encadenando
+videos cortos de señas grabadas por una persona que sabe Lengua de Señas Peruana, y muestra el texto
+simple debajo. **No genera señas con IA.** Si falta alguna seña, no muestra una respuesta a medias: muestra
+el texto y ofrece un intérprete humano o "que me escriban".
+
+```bash
+python -m app.cargar_lsp_demo            # crea señas de demostración (sin video) para todo el catálogo publicado
+python -m app.cargar_lsp_demo --borrar   # las quita (respeta las que ya tienen video)
+```
+
+- Con `LSP_MODO_DEMO=true` en `.env`, el sitio usa las señas de demostración (se ven como tarjetas con el
+  nombre de la seña y el aviso "demostración"). **En producción, `false`.**
+- Grabar una seña: `/admin` → "Lengua de señas" → Editar → subir el video (MP4/WebM, hasta 5 MB) →
+  desmarcar "demostración" → Aprobar. La cobertura arriba de la tabla indica qué palabras faltan grabar.
+- El orden de las señas en la respuesta (`PLANTILLA_UBICACION` en `app/lsp.py`) debe revisarse con un(a)
+  intérprete certificado(a) y personas sordas usuarias antes de publicar.
 
 ### Migraciones futuras
 
@@ -235,7 +254,7 @@ escribir esto, cifra que crece mientras cada área revisa y aprueba su parte.
 
 ### Integración continua
 
-Cada `push` y Pull Request a `master` corre las 158 pruebas en GitHub Actions
+Cada `push` y Pull Request a `master` corre las 175 pruebas en GitHub Actions
 (`.github/workflows/tests.yml`, contra SQLite en memoria) -- resultado visible en la pestaña "Actions".
 
 ### Checklist detallado (para un despliegue institucional, no solo la prueba local)

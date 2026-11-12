@@ -193,6 +193,37 @@ main.wide { max-width: 68rem; }
 .card-actions .primary { background: var(--accent2); color: #fff; border-color: var(--accent2); }
 .card-actions .danger { color: var(--danger); border-color: var(--danger); background: var(--danger-tint); }
 
+/* Intérprete virtual de lengua de señas */
+html[data-lsp="on"] #btn-lsp, .card-actions [data-lsp][aria-expanded="true"] {
+  background: var(--accent2); color: #fff; border-color: var(--accent2);
+}
+.lsp-panel { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px dashed var(--line); }
+.lsp-player { display: flex; flex-direction: column; gap: 0.6rem; }
+.lsp-escenario {
+  position: relative; width: 100%; max-width: 26rem; aspect-ratio: 4 / 3;
+  background: #10151c; border-radius: var(--radius-md); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.lsp-escenario video { width: 100%; height: 100%; object-fit: contain; }
+.lsp-cartel {
+  color: #fff; font-weight: 700; font-size: 1.6rem; letter-spacing: 0.04em;
+  text-align: center; padding: 1rem; border: 2px dashed rgba(255,255,255,0.45); border-radius: var(--radius-sm);
+}
+.lsp-cartel[hidden], .lsp-escenario video[hidden] { display: none; }
+.lsp-leyenda { font-weight: 600; margin: 0; }
+.lsp-controles { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lsp-texto {
+  font-size: 1.15rem; line-height: 1.5; margin: 0;
+  background: var(--surface-soft); border-radius: var(--radius-sm); padding: 0.75rem 0.9rem;
+}
+.lsp-aviso { font-weight: 600; margin: 0; }
+.lsp-demo {
+  margin: 0; font-size: 0.88rem; font-weight: 600;
+  background: var(--accent-tint); color: var(--accent-strong); border-radius: var(--radius-sm); padding: 0.5rem 0.7rem;
+}
+.lsp-ayuda { margin: 0; font-size: 0.9rem; color: var(--ink-soft); }
+.lsp-ayuda .btn { margin-top: 0.4rem; display: inline-block; }
+
 .ruta-interna-panel { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px dashed var(--line); }
 .ruta-interna-panel select { font: inherit; padding: 0.5rem; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); flex: 1; }
 

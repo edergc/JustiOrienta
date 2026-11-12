@@ -16,6 +16,7 @@ from app.routers import (
     admin_cobertura,
     admin_dependencias,
     admin_edificios,
+    admin_lsp,
     admin_mapa,
     admin_metricas,
     admin_qr,
@@ -23,6 +24,7 @@ from app.routers import (
     admin_solicitudes_atencion,
     admin_usuarios,
     auth,
+    lsp_publico,
     public,
 )
 
@@ -86,6 +88,7 @@ _CSP = (
     "script-src 'self'; "
     "style-src 'self' 'unsafe-inline'; "
     "img-src 'self' data: blob:; "
+    "media-src 'self' blob:; "
     "font-src 'self'; "
     "connect-src 'self'; "
     "frame-ancestors 'none'; "
@@ -133,6 +136,8 @@ async def error_no_manejado(request: Request, exc: Exception):
 
 app.include_router(auth.router, prefix=f"{API_PREFIX}/auth", tags=["autenticación"])
 app.include_router(public.router, prefix=API_PREFIX, tags=["público"])
+app.include_router(lsp_publico.router, prefix=f"{API_PREFIX}/lsp", tags=["lengua-de-señas"])
+app.include_router(admin_lsp.router, prefix=f"{API_PREFIX}/admin/lsp", tags=["admin-lengua-de-señas"])
 app.include_router(admin_dependencias.router, prefix=f"{API_PREFIX}/admin", tags=["admin-dependencias"])
 app.include_router(admin_sedes.router, prefix=f"{API_PREFIX}/admin/sedes", tags=["admin-sedes"])
 app.include_router(admin_edificios.router, prefix=f"{API_PREFIX}/admin/edificios", tags=["admin-edificios"])

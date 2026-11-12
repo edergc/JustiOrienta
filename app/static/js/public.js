@@ -158,18 +158,163 @@ function tarjeta(dep) {
     </div>
     <div class="card-actions">
       <button class="primary" type="button" data-leer>🔊 Escuchar</button>
+      <button type="button" data-lsp aria-expanded="false">🤟 Ver en lengua de señas</button>
       ${!enOtraSede && dep.sede ? `<button type="button" data-ruta-interna>🧭 ¿Cómo llego desde aquí?</button>` : ""}
       <a href="https://www.openstreetmap.org/search?query=${osmQuery}" target="_blank" rel="noopener">${enOtraSede ? "Cómo llegar hasta esa sede" : "Cómo llegar"} (OpenStreetMap)</a>
       ${dep.sede ? `<button type="button" data-ver-sede>🏛️ Ver ficha completa de ${enOtraSede ? "esa" : "esta"} sede</button>` : ""}
     </div>
+    <div class="lsp-panel" style="display:none;"></div>
     <div class="ruta-interna-panel" style="display:none;"></div>
   `;
   el.querySelector("[data-leer]").addEventListener("click", () => leerEnVozAlta(dep));
+  el.querySelector("[data-lsp]").addEventListener("click", () => alternarLSP(el, dep));
   const btnRuta = el.querySelector("[data-ruta-interna]");
   if (btnRuta) btnRuta.addEventListener("click", () => alternarRutaInterna(el, dep));
   const btnVerSede = el.querySelector("[data-ver-sede]");
   if (btnVerSede) btnVerSede.addEventListener("click", () => mostrarDependenciasDeSede(dep.sede.id));
   return el;
+}
+
+// ── Intérprete virtual de lengua de señas (LSP) ──
+// Encadena clips de señas grabados por una persona que sabe LSP (ver
+// app/lsp.py): nunca genera señas. Si a la respuesta le falta alguna seña, el
+// servidor responde disponible=false y aquí se muestra solo el texto simple y
+// la salida a un intérprete humano -- nunca una respuesta en señas a medias.
+function lspActivo() {
+  return document.documentElement.getAttribute("data-lsp") === "on";
+}
+
+function aplicarLSP(activo) {
+  document.documentElement.setAttribute("data-lsp", activo ? "on" : "off");
+  try { localStorage.setItem("jo_lsp", activo ? "1" : "0"); } catch {}
+  document.getElementById("btn-lsp").setAttribute("aria-pressed", String(activo));
+}
+
+function esperar(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+// Una seña = un clip corto. Se resuelve al terminar, al fallar, o a los 10 s
+// como tope (un clip dañado no debe congelar toda la secuencia).
+function reproducirClip(video, url, velocidad) {
+  return new Promise((resolve) => {
+    let tope = null;
+    const fin = () => {
+      video.onended = null;
+      video.onerror = null;
+      clearTimeout(tope);
+      resolve();
+    };
+    video.onended = fin;
+    video.onerror = fin;
+    tope = setTimeout(fin, 10000);
+    video.defaultPlaybackRate = velocidad;
+    video.src = url;
+    video.playbackRate = velocidad;
+    video.play().catch(fin);
+  });
+}
+
+async function reproducirSenas(player, senas) {
+  const turno = (player._turno = (player._turno || 0) + 1);
+  const video = player.querySelector("video");
+  const cartel = player.querySelector(".lsp-cartel");
+  const leyenda = player.querySelector(".lsp-leyenda");
+  const velocidad = player.dataset.lento === "1" ? 0.6 : 1;
+  for (let i = 0; i < senas.length; i++) {
+    // Otro "Repetir" o la tarjeta ya cerrada: esta secuencia se abandona.
+    if (player._turno !== turno || !player.isConnected) return;
+    const s = senas[i];
+    const nombre = s.significado || s.glosa.replaceAll("-", " ").toLowerCase();
+    leyenda.textContent = `Seña ${i + 1} de ${senas.length}: ${nombre}`;
+    if (s.video_url) {
+      cartel.hidden = true;
+      video.hidden = false;
+      await reproducirClip(video, s.video_url, velocidad);
+    } else {
+      // Seña de demostración sin video: se muestra su nombre, nunca un
+      // movimiento inventado.
+      video.hidden = true;
+      cartel.hidden = false;
+      cartel.textContent = s.glosa.replaceAll("-", " ");
+      await esperar(1500 / velocidad);
+    }
+  }
+  if (player._turno === turno) leyenda.textContent = "Fin. Toca \"Repetir\" para verlo otra vez.";
+}
+
+function pedirQueMeEscriban(dep) {
+  mostrarNecesitoAyuda("Si eres una persona sorda, podemos atenderte por escrito o coordinar un intérprete de lengua de señas.");
+  abrirFormularioSolicitud();
+  const motivo = document.getElementById("sol-motivo");
+  if (motivo) {
+    motivo.value = `Soy una persona sorda. Necesito orientación por escrito o con intérprete de lengua de señas sobre: ${dep.nombre}.`;
+  }
+}
+
+async function alternarLSP(tarjetaEl, dep) {
+  const panel = tarjetaEl.querySelector(".lsp-panel");
+  const boton = tarjetaEl.querySelector("[data-lsp]");
+  if (panel.style.display !== "none") {
+    panel.style.display = "none";
+    panel.innerHTML = ""; // corta cualquier secuencia en curso (isConnected)
+    boton.setAttribute("aria-expanded", "false");
+    return;
+  }
+  panel.style.display = "block";
+  boton.setAttribute("aria-expanded", "true");
+  panel.innerHTML = `<p class="hint">Cargando…</p>`;
+  const params = sedeContextoId ? `?sede_contexto=${sedeContextoId}` : "";
+  let data;
+  try {
+    const res = await fetch(`${API}/lsp/dependencias/${dep.id}${params}`);
+    if (!res.ok) throw new Error();
+    data = await res.json();
+  } catch {
+    panel.innerHTML = `<p class="hint">No pudimos cargar la respuesta en señas. Intenta de nuevo.</p>`;
+    return;
+  }
+
+  const ayudaHumana = `
+    <p class="lsp-ayuda">¿Prefieres una persona? Pide un intérprete de lengua de señas en el módulo de orientación de la sede, o pide que te escribamos.
+      <button type="button" class="btn secondary" data-lsp-escribir>✍️ Que me escriban</button>
+    </p>`;
+
+  if (!data.disponible) {
+    panel.innerHTML = `
+      <div class="lsp-player">
+        <p class="lsp-aviso">Todavía no tenemos esta respuesta en lengua de señas.</p>
+        <p class="lsp-texto">${escaparHtmlPublico(data.texto)}</p>
+        ${ayudaHumana}
+      </div>`;
+  } else {
+    panel.innerHTML = `
+      <div class="lsp-player" role="region" aria-label="Respuesta en lengua de señas">
+        ${data.demostracion ? `<p class="lsp-demo">Demostración: estas señas todavía no fueron grabadas por un intérprete. No las uses como respuesta real.</p>` : ""}
+        <div class="lsp-escenario">
+          <video muted playsinline preload="auto" aria-hidden="true"></video>
+          <div class="lsp-cartel" hidden></div>
+        </div>
+        <p class="lsp-leyenda" aria-live="polite"></p>
+        <div class="lsp-controles">
+          <button type="button" class="btn secondary" data-lsp-repetir>↻ Repetir</button>
+          <button type="button" class="btn secondary" data-lsp-lento aria-pressed="false">🐢 Más lento</button>
+        </div>
+        <p class="lsp-texto">${escaparHtmlPublico(data.texto)}</p>
+        ${ayudaHumana}
+      </div>`;
+    const player = panel.querySelector(".lsp-player");
+    panel.querySelector("[data-lsp-repetir]").addEventListener("click", () => reproducirSenas(player, data.senas));
+    const btnLento = panel.querySelector("[data-lsp-lento]");
+    btnLento.addEventListener("click", () => {
+      const lento = player.dataset.lento !== "1";
+      player.dataset.lento = lento ? "1" : "0";
+      btnLento.setAttribute("aria-pressed", String(lento));
+      reproducirSenas(player, data.senas);
+    });
+    reproducirSenas(player, data.senas);
+  }
+  panel.querySelector("[data-lsp-escribir]").addEventListener("click", () => pedirQueMeEscriban(dep));
 }
 
 // Wayfinding auto-declarado dentro de un edificio (Fase 4, "mapa interno"):
@@ -408,9 +553,13 @@ const MENSAJES_SENAL_PERFIL = {
     accion: null,
   },
   auditiva: {
-    texto: "Puede ser por dificultad auditiva. Toda la información también se muestra en texto, no solo en audio.",
-    etiquetaAccion: null,
-    accion: null,
+    texto: "Puede ser por dificultad auditiva. Toda la información también se muestra en texto. Puedes ver cada resultado en lengua de señas.",
+    etiquetaAccion: "🤟 Activar lengua de señas",
+    accion: () => {
+      aplicarLSP(true);
+      const primera = document.querySelector("#resultados article.card");
+      if (primera && primera.querySelector(".lsp-panel").style.display === "none") primera.querySelector("[data-lsp]").click();
+    },
   },
 };
 
@@ -829,7 +978,8 @@ function modoAccesibleActivo() {
   return (
     root.getAttribute("data-contrast") === "alto" ||
     fontStep !== 0 ||
-    temaEfectivoEsOscuro()
+    temaEfectivoEsOscuro() ||
+    lspActivo()
   );
 }
 
@@ -873,7 +1023,13 @@ async function buscarYRenderizar(q, opciones = {}) {
     if (data.senales_perfil && data.senales_perfil.length) {
       cont.appendChild(tarjetaSenalPerfil(data.senales_perfil));
     }
-    data.resultados.forEach((dep) => cont.appendChild(tarjeta(dep)));
+    data.resultados.forEach((dep, i) => {
+      const el = tarjeta(dep);
+      cont.appendChild(el);
+      // Con lengua de señas activada, el primer resultado ya se muestra en
+      // señas sin que la persona tenga que buscar el botón.
+      if (i === 0 && lspActivo()) alternarLSP(el, dep);
+    });
     renderFeedback(data.consulta_id);
   } catch (e) {
     cont.innerHTML = "";
@@ -1076,6 +1232,13 @@ document.getElementById("btn-modo-mayor").addEventListener("click", () => {
   aplicarModoMayor(root.getAttribute("data-modo-mayor") !== "on");
 });
 
+(() => {
+  let guardado = null;
+  try { guardado = localStorage.getItem("jo_lsp"); } catch {}
+  aplicarLSP(guardado === "1");
+})();
+document.getElementById("btn-lsp").addEventListener("click", () => aplicarLSP(!lspActivo()));
+
 // ── Selector de perfil opcional ──
 // Mismo espíritu que el "why do you need a court?" de GOV.UK, aplicado a
 // accesibilidad: en vez de esperar a que la persona descubra sola qué botón
@@ -1099,6 +1262,11 @@ const PERFILES = [
     etiqueta: "👁️ Tengo dificultad visual",
     aplicar: () => { aplicarContraste(true); aplicarFontStep(3); },
     mensaje: "Activé alto contraste y el texto más grande disponible. También puedes tocar \"🔊 Escuchar\" en cualquier resultado.",
+  },
+  {
+    etiqueta: "🤟 Soy persona sorda o tengo dificultad auditiva",
+    aplicar: () => aplicarLSP(true),
+    mensaje: "Activé la lengua de señas: cada respuesta se mostrará en señas, cuando esté disponible, y siempre en texto. Puedes desactivarla arriba, en \"🤟 Lengua de señas\".",
   },
   {
     etiqueta: "🤝 Estoy ayudando a otra persona",

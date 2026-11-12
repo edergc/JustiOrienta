@@ -191,6 +191,7 @@ const TITULOS_TAB = {
   "tab-dependencias": "Dependencias",
   "tab-sedes": "Sedes",
   "tab-mapa": "Mapa interno",
+  "tab-lsp": "Lengua de señas",
   "tab-usuarios": "Usuarios",
   "tab-auditoria": "Auditoría",
 };
@@ -227,6 +228,7 @@ function mostrarApp() {
   document.querySelector('[data-tab="tab-usuarios"]').style.display = esAdmin() ? "" : "none";
   document.querySelector('[data-tab="tab-auditoria"]').style.display = puedeLeerAuditoria() ? "" : "none";
   document.querySelector('[data-tab="tab-mapa"]').style.display = esAdmin() ? "" : "none";
+  document.querySelector('[data-tab="tab-lsp"]').style.display = esAdmin() ? "" : "none";
   document.getElementById("fila-reporte").style.display = puedeVerReportes() ? "" : "none";
   document.getElementById("panel-titulares").style.display = esAdmin() ? "" : "none";
 
@@ -1818,6 +1820,169 @@ async function eliminarConexion(id) {
   }
 }
 
+// ── Lengua de señas (intérprete virtual) ──
+// Vocabulario de señas grabadas en video. El motor (app/lsp.py) solo usa
+// las que tienen video y están aprobadas; la cobertura dice qué palabras
+// del catálogo publicado todavía no tienen seña, para saber qué grabar.
+let CACHE_SENAS = [];
+let _urlPreviewSena = null;
+
+async function cargarLSP() {
+  try {
+    const [senas, cobertura] = await Promise.all([api("/admin/lsp/senas"), api("/admin/lsp/cobertura")]);
+    CACHE_SENAS = senas;
+    renderCoberturaLSP(cobertura);
+    renderTablaSenas();
+  } catch (err) {
+    document.getElementById("lsp-cobertura").innerHTML = `<p class="error-msg">${escaparHtml(err.message)}</p>`;
+  }
+}
+
+function renderCoberturaLSP(c) {
+  const box = document.getElementById("lsp-cobertura");
+  const pct = c.porcentaje !== null && c.porcentaje !== undefined ? `${c.porcentaje}%` : "—";
+  const faltantes = c.faltantes_top
+    .map(
+      (f) => `<button type="button" class="btn secondary" data-crear-sena="${escaparHtml(f.palabra)}" style="margin:0.2rem;"
+        title="Falta en ${f.dependencias} dependencia(s)">${escaparHtml(f.palabra)} <span class="hint">(${f.dependencias})</span></button>`
+    )
+    .join("");
+  box.innerHTML = `
+    <h4 style="margin:0 0 0.4rem;">Cobertura real: ${c.con_interpretacion} de ${c.dependencias_activas} dependencias publicadas (${pct})</h4>
+    <p class="hint" style="margin:0 0 0.6rem;">Cuenta solo señas grabadas y aprobadas, nunca las de demostración.</p>
+    ${faltantes
+      ? `<p style="margin:0 0 0.3rem; font-weight:600;">Palabras que más faltan (toca una para crear su seña):</p><div>${faltantes}</div>`
+      : `<p class="hint" style="margin:0;">No faltan señas para el catálogo publicado.</p>`}
+  `;
+  box.querySelectorAll("[data-crear-sena]").forEach((b) =>
+    b.addEventListener("click", () => abrirSena(null, b.dataset.crearSena))
+  );
+}
+
+function renderTablaSenas() {
+  const texto = document.getElementById("lsp-filtro").value.trim().toLowerCase();
+  const filtro = document.getElementById("lsp-filtro-estado").value;
+  const filas = CACHE_SENAS.filter((s) => {
+    if (filtro === "por-grabar" && s.tiene_video) return false;
+    if (filtro && filtro !== "por-grabar" && s.estado !== filtro) return false;
+    if (texto && !`${s.glosa} ${s.palabras_clave || ""} ${s.significado || ""}`.toLowerCase().includes(texto)) return false;
+    return true;
+  });
+  const tbody = document.querySelector("#tabla-senas tbody");
+  tbody.innerHTML = filas.length
+    ? filas
+        .map(
+          (s) => `<tr>
+          <td><strong>${escaparHtml(s.glosa)}</strong>${s.es_demostracion ? ' <span class="badge revision">Demostración</span>' : ""}</td>
+          <td>${escaparHtml(s.palabras_clave || "—")}</td>
+          <td>${s.tiene_video ? `Sí (${Math.round(s.video_tamano / 1024)} KB)` : "Por grabar"}</td>
+          <td>${estadoBadge(s.estado)}${s.validado_por ? `<div class="hint" style="margin-top:0.2rem;">${escaparHtml(s.validado_por)}</div>` : ""}</td>
+          <td class="actions">
+            <button class="btn secondary" data-editar-sena="${s.id}">Editar</button>
+            ${s.estado !== "activo" && (s.tiene_video || s.es_demostracion) ? `<button class="btn secondary" data-aprobar-sena="${s.id}">Aprobar</button>` : ""}
+            ${s.estado !== "inactivo" ? `<button class="btn secondary" data-desactivar-sena="${s.id}">Desactivar</button>` : ""}
+          </td>
+        </tr>`
+        )
+        .join("")
+    : '<tr><td colspan="5" class="hint" style="padding:1rem;">Sin señas con estos filtros. Para crear las de demostración: python -m app.cargar_lsp_demo</td></tr>';
+  tbody.querySelectorAll("[data-editar-sena]").forEach((b) =>
+    b.addEventListener("click", () => abrirSena(parseInt(b.dataset.editarSena)))
+  );
+  tbody.querySelectorAll("[data-aprobar-sena]").forEach((b) =>
+    b.addEventListener("click", () => accionSena(parseInt(b.dataset.aprobarSena), "aprobar", "Seña aprobada."))
+  );
+  tbody.querySelectorAll("[data-desactivar-sena]").forEach((b) =>
+    b.addEventListener("click", () => {
+      const s = CACHE_SENAS.find((x) => x.id === parseInt(b.dataset.desactivarSena));
+      if (s && confirm(`¿Desactivar la seña ${s.glosa}? Las respuestas que la usan dejarán de mostrarse en señas.`)) {
+        accionSena(s.id, "desactivar", "Seña desactivada.");
+      }
+    })
+  );
+}
+document.getElementById("lsp-filtro").addEventListener("input", renderTablaSenas);
+document.getElementById("lsp-filtro-estado").addEventListener("change", renderTablaSenas);
+
+async function accionSena(id, accion, mensaje) {
+  try {
+    await api(`/admin/lsp/senas/${id}/${accion}`, { method: "POST" });
+    await cargarLSP();
+    mostrarToast(mensaje);
+  } catch (err) {
+    mostrarToast(err.message);
+  }
+}
+
+function _liberarPreviewSena() {
+  if (_urlPreviewSena) URL.revokeObjectURL(_urlPreviewSena);
+  _urlPreviewSena = null;
+  document.getElementById("sena-preview").innerHTML = "";
+}
+
+async function abrirSena(id, palabraNueva) {
+  const s = id ? CACHE_SENAS.find((x) => x.id === id) : null;
+  _liberarPreviewSena();
+  document.getElementById("sena-titulo").textContent = s ? `Editar seña ${s.glosa}` : "Nueva seña";
+  document.getElementById("s-id").value = s ? s.id : "";
+  document.getElementById("s-glosa").value = s ? s.glosa : (palabraNueva || "").toUpperCase();
+  document.getElementById("s-significado").value = s ? s.significado || "" : palabraNueva || "";
+  document.getElementById("s-palabras").value = s ? s.palabras_clave || "" : palabraNueva || "";
+  document.getElementById("s-fuente").value = s ? s.fuente || "" : "";
+  document.getElementById("s-demo").checked = s ? s.es_demostracion : false;
+  document.getElementById("s-video").value = "";
+  document.getElementById("sena-error").innerHTML = "";
+  abrirModal("modal-sena", document.getElementById("s-glosa"));
+  if (s && s.tiene_video) {
+    try {
+      const res = await fetch(`${API}/admin/lsp/senas/${s.id}/video`, { headers: headers(false) });
+      if (!res.ok) throw new Error();
+      _urlPreviewSena = URL.createObjectURL(await res.blob());
+      document.getElementById("sena-preview").innerHTML =
+        `<video src="${_urlPreviewSena}" controls muted playsinline style="width:100%; max-height:16rem; border-radius:8px; background:#000;"></video>`;
+    } catch {
+      document.getElementById("sena-preview").innerHTML = '<p class="hint">No se pudo cargar la vista previa del video.</p>';
+    }
+  }
+}
+
+function cerrarModalSena() {
+  _liberarPreviewSena();
+  cerrarModal("modal-sena", document.getElementById("btn-nueva-sena"));
+}
+document.getElementById("btn-nueva-sena").addEventListener("click", () => abrirSena(null));
+document.getElementById("btn-sena-cancelar").addEventListener("click", cerrarModalSena);
+configurarCierreModal("modal-sena", cerrarModalSena);
+
+document.getElementById("form-sena").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = document.getElementById("s-id").value;
+  const payload = {
+    glosa: document.getElementById("s-glosa").value,
+    significado: document.getElementById("s-significado").value || null,
+    palabras_clave: document.getElementById("s-palabras").value || null,
+    fuente: document.getElementById("s-fuente").value || null,
+    es_demostracion: document.getElementById("s-demo").checked,
+  };
+  const archivo = document.getElementById("s-video").files[0];
+  try {
+    const sena = await api(id ? `/admin/lsp/senas/${id}` : "/admin/lsp/senas", {
+      method: id ? "PUT" : "POST",
+      body: JSON.stringify(payload),
+    });
+    if (archivo) {
+      const fd = new FormData();
+      fd.append("archivo", archivo);
+      await api(`/admin/lsp/senas/${sena.id}/video`, { method: "PUT", body: fd, jsonBody: false });
+    }
+    cerrarModalSena();
+    await cargarLSP();
+    mostrarToast(archivo ? "Seña guardada. Revisa el video y apruébala." : "Seña guardada.");
+  } catch (err) {
+    document.getElementById("sena-error").innerHTML = `<p class="error-msg">${escaparHtml(err.message)}</p>`;
+  }
+});
+
 async function cargarTodo() {
   // El rol "consulta" no ve las pestañas de gestión del catálogo (ver
   // mostrarApp) y el backend rechaza /admin/dependencias, /admin/sedes de
@@ -1835,7 +2000,7 @@ async function cargarTodo() {
   depSkip = 0;
   document.getElementById("filtro-nombre").value = "";
   await Promise.all([cargarStats(), cargarDependencias(), cargarAuditoria(), cargarUsuarios()]);
-  if (esAdmin()) await poblarSelectorSedesMapa();
+  if (esAdmin()) await Promise.all([poblarSelectorSedesMapa(), cargarLSP()]);
 }
 
 iniciar();

@@ -177,7 +177,10 @@ SENALES_PERFIL = {
     "adulto_mayor": {"adulto mayor", "adultos mayores", "tercera edad", "anciano", "anciana"},
     "visual": {"ciego", "ciega", "invidente", "no veo bien", "dificultad visual", "baja vision"},
     "motora": {"silla de ruedas", "sillas de ruedas", "movilidad reducida", "no puede caminar"},
-    "auditiva": {"sordo", "sorda", "dificultad auditiva", "no escucha bien"},
+    "auditiva": {
+        "sordo", "sorda", "sordos", "dificultad auditiva", "no escucha bien",
+        "lengua de senas", "lenguaje de senas", "interprete de senas", "interprete",
+    },
 }
 
 
