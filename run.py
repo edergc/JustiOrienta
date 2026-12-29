@@ -11,6 +11,11 @@ máquina: ni 3000/3001/5173/5174/5180 (Vite/React), ni 8000/8001/4100/8085
 import os
 
 import uvicorn
+from dotenv import load_dotenv
+
+# Lee HOST/PORT/RELOAD también desde .env (las variables de entorno del sistema
+# tienen prioridad). python-dotenv ya viene como dependencia de pydantic-settings.
+load_dotenv()
 
 PORT = int(os.getenv("PORT", "8743"))
 HOST = os.getenv("HOST", "127.0.0.1")

@@ -97,8 +97,8 @@ puerto 5432 entre ambos servidores.
 
 ### Acceso desde otra PC de la LAN
 
-Por defecto el servidor escucha solo en `127.0.0.1`. `run.py` ya lo expone en todas las interfaces vía
-`HOST=0.0.0.0` -- solo falta abrir el puerto en el firewall de Windows si corresponde:
+Por defecto el servidor escucha solo en `127.0.0.1`. Para exponerlo en la red, pon `HOST=0.0.0.0` en
+el `.env` (`run.py` lo lee de ahí) y abre el puerto en el firewall de Windows si corresponde:
 
 ```powershell
 New-NetFirewallRule -DisplayName "Justicia Orienta - TCP 8743" -Direction Inbound -Protocol TCP -LocalPort 8743 -Action Allow
