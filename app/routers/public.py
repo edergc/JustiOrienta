@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -211,15 +211,18 @@ def consultar_solicitud_atencion(codigo: str, request: Request, db: Session = De
 
 @router.get("/salud")
 def salud(db: Session = Depends(get_db)):
+    """Estado del sistema. Responde 503 si la base de datos no contesta, para que el
+    monitoreo del servidor (que solo mira el código HTTP) lo detecte como falla."""
     try:
         db.execute(text("SELECT 1"))
         db_ok = True
     except Exception:
         db_ok = False
-    return {
+    cuerpo = {
         "proyecto": settings.app_name,
         "version": settings.app_version,
         "entorno": settings.entorno,
         "estado": "operativo" if db_ok else "degradado",
         "base_de_datos": "conectada" if db_ok else "sin conexión",
     }
+    return cuerpo if db_ok else JSONResponse(cuerpo, status_code=503)
