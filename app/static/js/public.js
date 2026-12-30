@@ -983,17 +983,41 @@ function modoAccesibleActivo() {
   );
 }
 
+// Lo último que se buscó: al escribir, la búsqueda sale sola a los 300 ms;
+// si después la persona presiona Enter (o el botón Buscar) con el mismo
+// texto, no tiene sentido repetirla -- ya está en pantalla y se contaría
+// dos veces en las estadísticas.
+let ultimaBusqueda = { q: "", viaVoz: false, accesible: false, sede: null };
+// Id y hora de la última consulta registrada desde esta pestaña: si la
+// siguiente llega pronto (la persona siguió escribiendo), el servidor la
+// toma como la misma consulta afinada y no la cuenta dos veces.
+let consultaPrevia = { id: null, hora: 0 };
+const MS_MISMA_CONSULTA = 10000;
+
 async function buscarYRenderizar(q, opciones = {}) {
   const cont = document.getElementById("resultados");
   const vacio = document.getElementById("estado-vacio");
   const feedback = document.getElementById("feedback-caja");
 
   if (!q.trim()) {
+    ultimaBusqueda = { q: "", viaVoz: false, accesible: false, sede: null };
     cont.innerHTML = "";
     feedback.innerHTML = "";
     vacio.style.display = "block";
     return;
   }
+  const actual = {
+    q: q.trim().replace(/\s+/g, " ").toLowerCase(),
+    viaVoz: Boolean(opciones.viaVoz),
+    accesible: modoAccesibleActivo(),
+    sede: sedeContextoId || null,
+  };
+  if (opciones.siCambio &&
+      actual.q === ultimaBusqueda.q && actual.viaVoz === ultimaBusqueda.viaVoz &&
+      actual.accesible === ultimaBusqueda.accesible && actual.sede === ultimaBusqueda.sede) {
+    return;
+  }
+  ultimaBusqueda = actual;
   vacio.style.display = "none";
   cont.innerHTML = `<p class="hint">Buscando…</p>`;
   feedback.innerHTML = "";
@@ -1002,9 +1026,13 @@ async function buscarYRenderizar(q, opciones = {}) {
     if (sedeContextoId) params.set("sede_contexto", sedeContextoId);
     if (modoAccesibleActivo()) params.set("modo_accesible", "true");
     if (opciones.viaVoz) params.set("via_voz", "true");
+    if (consultaPrevia.id && Date.now() - consultaPrevia.hora < MS_MISMA_CONSULTA) {
+      params.set("afina", consultaPrevia.id);
+    }
 
     const res = await fetch(`${API}/buscar?${params.toString()}`);
     const data = await res.json();
+    if (data.consulta_id) consultaPrevia = { id: data.consulta_id, hora: Date.now() };
     cont.innerHTML = "";
     cont.appendChild(botonVolver());
     if (data.sede_accesibilidad) {
@@ -1032,6 +1060,7 @@ async function buscarYRenderizar(q, opciones = {}) {
     });
     renderFeedback(data.consulta_id);
   } catch (e) {
+    ultimaBusqueda = { q: "", viaVoz: false, accesible: false, sede: null };  // que el reintento sí salga
     cont.innerHTML = "";
     cont.appendChild(botonVolver());
     cont.insertAdjacentHTML("beforeend", `<div class="fallback"><strong>No pudimos conectar con el servidor.</strong> Intenta nuevamente en unos segundos.</div>`);
@@ -1040,7 +1069,8 @@ async function buscarYRenderizar(q, opciones = {}) {
 
 document.getElementById("form-buscar").addEventListener("submit", (e) => {
   e.preventDefault();
-  buscarYRenderizar(document.getElementById("buscar").value);
+  clearTimeout(debounce);
+  buscarYRenderizar(document.getElementById("buscar").value, { siCambio: true });
 });
 
 const btnLimpiar = document.getElementById("btn-limpiar");
@@ -1051,7 +1081,7 @@ let debounce;
 document.getElementById("buscar").addEventListener("input", (e) => {
   actualizarBotonLimpiar();
   clearTimeout(debounce);
-  debounce = setTimeout(() => buscarYRenderizar(e.target.value), 300);
+  debounce = setTimeout(() => buscarYRenderizar(e.target.value, { siCambio: true }), 300);
 });
 btnLimpiar.addEventListener("click", () => {
   const campo = document.getElementById("buscar");

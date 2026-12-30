@@ -1,9 +1,10 @@
-from datetime import date, datetime, time
+from datetime import date
 from typing import Optional
 
 from sqlalchemy.orm import Session
 
 from app import models
+from app.models.base import dia_lima_a_utc
 
 
 def registrar(
@@ -43,11 +44,11 @@ def _filtrar(
     if accion:
         q = q.filter(models.Auditoria.accion == accion)
     if desde:
-        q = q.filter(models.Auditoria.fecha >= datetime.combine(desde, time.min))
+        q = q.filter(models.Auditoria.fecha >= dia_lima_a_utc(desde))
     if hasta:
         # hasta es un dia calendario completo (inclusive) -- sin esto,
         # "hasta = hoy" no traeria nada de lo registrado hoy mismo.
-        q = q.filter(models.Auditoria.fecha <= datetime.combine(hasta, time.max))
+        q = q.filter(models.Auditoria.fecha <= dia_lima_a_utc(hasta, fin=True))
     return q
 
 

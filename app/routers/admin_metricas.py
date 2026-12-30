@@ -12,7 +12,7 @@ from app import crud, models, security
 from app.config import settings
 from app.database import get_db
 from app.excel_utils import hoja_con_tabla
-from app.models.base import ahora_utc
+from app.models.base import ahora_lima, ahora_utc
 
 router = APIRouter()
 
@@ -214,7 +214,7 @@ def descargar_reporte(
     resumen = wb.create_sheet("Resumen")
     resumen.append([settings.app_name, f"v{settings.app_version}"])
     resumen["A1"].font = Font(bold=True, size=14)
-    resumen.append([f"Generado: {ahora_utc().strftime('%d/%m/%Y %H:%M')} UTC"])
+    resumen.append([f"Generado: {ahora_lima().strftime('%d/%m/%Y %H:%M')} (hora de Lima)"])
     resumen.append([])
     filas_resumen = [
         ("Consultas totales", datos["total_consultas"]),
@@ -263,7 +263,7 @@ def descargar_reporte(
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    nombre_archivo = f"reporte_justicia_orienta_{ahora_utc().strftime('%Y%m%d')}.xlsx"
+    nombre_archivo = f"reporte_justicia_orienta_{ahora_lima().strftime('%Y%m%d')}.xlsx"
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

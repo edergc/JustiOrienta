@@ -3,7 +3,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app import models, schemas
-from app.models.base import ahora_utc
+from app.models.base import ahora_lima
 
 
 def _generar_codigo(db: Session) -> str:
@@ -11,7 +11,7 @@ def _generar_codigo(db: Session) -> str:
     año. Se calcula contando lo que ya existe del año en vez de usar el id
     autoincremental de la tabla -- así el código no delata cuántas
     solicitudes de TODOS los tipos lleva el sistema, solo las de este año."""
-    anio = ahora_utc().year
+    anio = ahora_lima().year
     prefijo = f"JO-{anio}-"
     cantidad = (
         db.query(models.SolicitudAtencion)

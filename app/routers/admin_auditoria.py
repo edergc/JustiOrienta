@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app import crud, schemas, security
 from app.database import get_db
 from app.excel_utils import hoja_con_tabla
-from app.models.base import ahora_utc
+from app.models.base import a_hora_lima, ahora_lima
 
 router = APIRouter()
 
@@ -64,7 +64,7 @@ def exportar_auditoria(
         wb, "Auditoría",
         ["Fecha", "Usuario (DNI)", "Entidad", "ID entidad", "Acción", "Detalle", "IP de origen"],
         [
-            (r.fecha.strftime("%Y-%m-%d %H:%M:%S"), r.usuario_dni or "", r.entidad or "",
+            (a_hora_lima(r.fecha).strftime("%Y-%m-%d %H:%M:%S"), r.usuario_dni or "", r.entidad or "",
              r.entidad_id if r.entidad_id is not None else "", r.accion, r.detalle or "", r.ip_origen or "")
             for r in registros
         ],
@@ -73,7 +73,7 @@ def exportar_auditoria(
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    nombre_archivo = f"auditoria_justicia_orienta_{ahora_utc().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    nombre_archivo = f"auditoria_justicia_orienta_{ahora_lima().strftime('%Y%m%d_%H%M%S')}.xlsx"
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

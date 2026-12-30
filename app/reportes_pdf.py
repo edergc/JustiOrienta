@@ -3,12 +3,12 @@ conexión, sin depender de que la pantalla del sitio público esté disponible
 en ese momento. Generado 100% local con fpdf2 (LGPL, sin costo de licencia,
 sin dependencias nativas), igual que el reporte en Excel del panel usa
 openpyxl y el QR usa la librería `qrcode`."""
-from datetime import datetime
 from typing import Optional
 
 from fpdf import FPDF
 
 from app import models
+from app.models.base import ahora_lima
 
 _ANCHO_UTIL = 190  # mm útiles en A4 con márgenes de 10mm por lado
 
@@ -76,7 +76,7 @@ def generar_directorio_pdf(dependencias: list[models.Dependencia], sede_nombre: 
     pdf.set_font("helvetica", "", 10)
     pdf.set_text_color(60, 60, 60)
     subtitulo = _texto_seguro(sede_nombre) or "Todas las sedes publicadas"
-    pdf.cell(0, 6, f"{subtitulo} -- generado {datetime.now().strftime('%d/%m/%Y %H:%M')}", new_x="LMARGIN", new_y="NEXT")
+    pdf.cell(0, 6, f"{subtitulo} -- generado {ahora_lima().strftime('%d/%m/%Y %H:%M')}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
     if not dependencias:

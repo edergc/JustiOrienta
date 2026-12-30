@@ -164,6 +164,13 @@ def manifest():
     return FileResponse(STATIC_DIR / "manifest.json")
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # Los navegadores piden /favicon.ico por su cuenta (en el panel, en la
+    # documentación de la API...) aunque la página declare otro ícono.
+    return FileResponse(STATIC_DIR / "icons" / "favicon.ico", media_type="image/x-icon")
+
+
 @app.get("/sw.js", include_in_schema=False)
 def service_worker():
     # Servido en la raíz (no bajo /js) a propósito: el alcance ("scope") de

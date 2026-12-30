@@ -17,7 +17,7 @@ from app.database import get_db
 from app.deteccion_duplicados import detectar_duplicados
 from app.excel_utils import autoajustar_columnas, fila_segura
 from app.models import Rol
-from app.models.base import ahora_utc
+from app.models.base import ahora_lima
 
 router = APIRouter()
 logger = logging.getLogger("justicia_orienta")
@@ -197,7 +197,7 @@ def exportar_catalogo(
     buffer = io.BytesIO()
     wb.save(buffer)
     buffer.seek(0)
-    nombre_archivo = f"catalogo_justicia_orienta_{ahora_utc().strftime('%Y%m%d')}.xlsx"
+    nombre_archivo = f"catalogo_justicia_orienta_{ahora_lima().strftime('%Y%m%d')}.xlsx"
     return StreamingResponse(
         buffer,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

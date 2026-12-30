@@ -1,8 +1,11 @@
+from datetime import timedelta
+
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app import models, nlp
 from app.models import normalizar
+from app.models.base import ahora_utc
 
 
 def _puntuar(nq: str, tokens: list[str], dep: models.Dependencia) -> float:
@@ -164,6 +167,29 @@ def info_accesibilidad_sede(db: Session, sede_id: int) -> "models.Sede | None":
     return db.query(models.Sede).filter(models.Sede.id == sede_id).first()
 
 
+# Una misma persona que escribe "mesa de partes", hace una pausa y sigue con
+# "mesa de partes basadre" genera varias llamadas a /buscar en pocos
+# segundos. Contarlas por separado inflaba las estadísticas: la página manda
+# "afina=<id de la consulta anterior de esa misma pestaña>" y aquí se
+# actualiza esa consulta en vez de crear otra. Sin "afina" (otra persona,
+# otra pestaña) cada búsqueda cuenta aparte aunque el texto se repita.
+VENTANA_MISMA_CONSULTA = timedelta(seconds=10)
+
+
+def _es_la_misma_consulta(previa: models.ConsultaLog, texto_normalizado: str, ahora, **contexto) -> bool:
+    if previa.fecha is None or ahora - previa.fecha > VENTANA_MISMA_CONSULTA:
+        return False
+    # Si ya calificó la respuesta, lo siguiente es otra consulta.
+    if previa.satisfaccion is not None:
+        return False
+    if any(getattr(previa, campo) != valor for campo, valor in contexto.items()):
+        return False
+    anterior = normalizar(previa.query_text or "")
+    if not anterior or not texto_normalizado:
+        return False
+    return texto_normalizado.startswith(anterior) or anterior.startswith(texto_normalizado)
+
+
 def registrar_consulta(
     db: Session,
     query: str,
@@ -173,7 +199,26 @@ def registrar_consulta(
     modo_accesible: bool = False,
     via_voz: bool = False,
     sobre_accesibilidad: bool = False,
+    afina_id: int | None = None,
 ) -> models.ConsultaLog:
+    ahora = ahora_utc()
+    previa = (
+        db.query(models.ConsultaLog).filter(models.ConsultaLog.id == afina_id).first()
+        if afina_id else None
+    )
+    if previa is not None and _es_la_misma_consulta(
+        previa, normalizar(query), ahora,
+        sede_contexto_id=sede_contexto_id, modo_accesible=modo_accesible, via_voz=via_voz,
+    ):
+        previa.query_text = query[:300]
+        previa.encontrado = encontrado
+        previa.dependencia_resultado_id = dependencia_resultado_id
+        previa.sobre_accesibilidad = sobre_accesibilidad
+        previa.fecha = ahora
+        db.commit()
+        db.refresh(previa)
+        return previa
+
     log = models.ConsultaLog(
         query_text=query[:300],
         encontrado=encontrado,
@@ -182,6 +227,7 @@ def registrar_consulta(
         modo_accesible=modo_accesible,
         via_voz=via_voz,
         sobre_accesibilidad=sobre_accesibilidad,
+        fecha=ahora,
     )
     db.add(log)
     db.commit()

@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -9,6 +8,7 @@ from sqlalchemy.orm import Session
 from app import crud, nlp, rate_limit, schemas
 from app.config import settings
 from app.database import get_db
+from app.models.base import ahora_lima
 from app.reportes_pdf import generar_directorio_pdf
 
 router = APIRouter()
@@ -20,6 +20,7 @@ def buscar(
     sede_contexto: Optional[int] = Query(None, description="Id de sede conocida por ?sede= en la URL"),
     modo_accesible: bool = Query(False, description="Alto contraste, texto ampliado o tema oscuro activos"),
     via_voz: bool = Query(False, description="La consulta llegó por reconocimiento de voz"),
+    afina: Optional[int] = Query(None, description="Id de la consulta anterior de la misma pestaña que esta búsqueda continúa"),
     db: Session = Depends(get_db),
 ):
     if not q.strip():
@@ -46,6 +47,7 @@ def buscar(
         modo_accesible=modo_accesible,
         via_voz=via_voz,
         sobre_accesibilidad=sobre_accesibilidad,
+        afina_id=afina,
     )
 
     if not encontrado:
@@ -164,7 +166,7 @@ def directorio_pdf(
 
     deps = crud.dependencias.listar_activas(db, sede_id=sede_id)
     pdf_bytes = generar_directorio_pdf(deps, sede_nombre)
-    nombre_archivo = f"directorio_justicia_orienta_{datetime.now().strftime('%Y%m%d')}.pdf"
+    nombre_archivo = f"directorio_justicia_orienta_{ahora_lima().strftime('%Y%m%d')}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
