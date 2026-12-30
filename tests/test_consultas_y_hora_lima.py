@@ -58,7 +58,7 @@ def test_despues_de_calificar_la_siguiente_es_otra_consulta(db, sede):
 
 def test_afina_vencido_no_se_une(db, sede):
     primera = _buscar("prensa")
-    fila = db.query(models.ConsultaLog).get(primera["consulta_id"])
+    fila = db.get(models.ConsultaLog, primera["consulta_id"])
     fila.fecha = ahora_utc() - timedelta(seconds=30)
     db.commit()
     segunda = _buscar("prensa oficina", afina=primera["consulta_id"])

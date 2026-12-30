@@ -1,5 +1,5 @@
 """Autenticación: hash de contraseñas (bcrypt) y tokens (JWT). Todo con librerías
-libres (passlib, python-jose) -- sin servicios de terceros ni costo."""
+libres (passlib, PyJWT) -- sin servicios de terceros ni costo."""
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,8 @@ from typing import Optional
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
-from jose import JWTError, jwt
+import jwt
+from jwt import PyJWTError
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
@@ -68,7 +69,7 @@ def get_usuario_actual(
         dni: Optional[str] = payload.get("sub")
         if dni is None:
             raise credenciales_invalidas
-    except JWTError:
+    except PyJWTError:
         raise credenciales_invalidas
 
     usuario = db.query(models.Usuario).filter(models.Usuario.dni == dni).first()
